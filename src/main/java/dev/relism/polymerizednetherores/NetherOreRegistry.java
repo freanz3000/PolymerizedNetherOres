@@ -1,82 +1,80 @@
 package dev.relism.polymerizednetherores;
 
 import eu.pb4.polymer.resourcepack.api.PolymerResourcePackUtils;
-import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
-import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
-import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
-import net.minecraft.block.AbstractBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.structure.rule.BlockMatchRuleTest;
-import net.minecraft.util.Identifier;
-import net.minecraft.world.gen.GenerationStep;
-import net.minecraft.world.gen.YOffset;
-import net.minecraft.world.gen.feature.ConfiguredFeature;
-import net.minecraft.world.gen.feature.Feature;
-import net.minecraft.world.gen.feature.OreFeatureConfig;
-import net.minecraft.world.gen.feature.PlacedFeature;
-import net.minecraft.world.gen.placementmodifier.CountPlacementModifier;
-import net.minecraft.world.gen.placementmodifier.HeightRangePlacementModifier;
-import net.minecraft.world.gen.placementmodifier.PlacementModifier;
-import net.minecraft.world.gen.placementmodifier.SquarePlacementModifier;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public final class NetherOreRegistry {
-    private static final Identifier NETHERRACK_TEXTURE = Identifier.of("minecraft", "textures/block/netherrack.png");
-    private static final int DEFAULT_VEIN_SIZE = 9;
-    private static final int DEFAULT_VEINS_PER_CHUNK = 10;
-    private static final int DEFAULT_MIN_Y = 0;
-    private static final int DEFAULT_MAX_Y = 128;
+    private static final Identifier NETHERRACK_TEXTURE = Identifier.fromNamespaceAndPath("minecraft", "textures/block/netherrack.png");
     private static final List<NetherOreEntry> ENTRIES = new ArrayList<>();
 
     private NetherOreRegistry() {
     }
 
     public static void registerAll(Logger logger) {
-        for (var entry : Registries.BLOCK.iterateEntries(ConventionalBlockTags.ORES)) {
-            Block oreBlock = entry.value();
-            Identifier oreId = Registries.BLOCK.getId(oreBlock);
+        if (!ENTRIES.isEmpty()) {
+            return;
+        }
 
-            String orePath = oreId.getPath();
-            if (oreId.getNamespace().equals(PolymerizedNetherOres.MOD_ID) && orePath.startsWith("nether_")) {
+        for (Block oreBlock : BuiltInRegistries.BLOCK) {
+            Identifier oreId = BuiltInRegistries.BLOCK.getResourceKey(oreBlock).orElseThrow().identifier();
+            String path = oreId.getPath();
+
+            if (!isOre(oreId, path) || shouldSkipOrePath(path)) {
                 continue;
             }
-            if (shouldSkipOrePath(orePath)) {
-                continue;
-            }
 
-            Identifier netherId = Identifier.of(
-                    PolymerizedNetherOres.MOD_ID,
-                    "nether_" + oreId.getNamespace() + "_" + orePath
+            Identifier netherId = Identifier.fromNamespaceAndPath(
+                    Polymerizednetherores.MOD_ID,
+                    "nether_" + oreId.getNamespace() + "_" + path
             );
 
-            if (Registries.BLOCK.containsId(netherId)) {
+            if (BuiltInRegistries.BLOCK.containsKey(netherId)) {
                 continue;
             }
 
-            Identifier modelId = Identifier.of(PolymerizedNetherOres.MOD_ID, "block/" + netherId.getPath());
-            Block netherBlock = new NetherOreBlock(AbstractBlock.Settings.copy(oreBlock), modelId);
-            Registry.register(Registries.BLOCK, netherId, netherBlock);
+            ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, netherId);
+            Identifier modelId = Identifier.fromNamespaceAndPath(
+                    Polymerizednetherores.MOD_ID,
+                    "block/" + netherId.getPath()
+            );
 
-            Identifier sourceTexture = Identifier.of(
+            Block netherBlock = new NetherOreBlock(
+                    BlockBehaviour.Properties.ofFullCopy(oreBlock).setId(blockKey),
+                    modelId
+            );
+            Registry.register(BuiltInRegistries.BLOCK, netherId, netherBlock);
+
+            ResourceKey<Item> itemKey = ResourceKey.create(
+                    Registries.ITEM,
+                    netherId
+            );
+            Identifier sourceTexture = Identifier.fromNamespaceAndPath(
                     oreId.getNamespace(),
-                    "textures/block/" + orePath + ".png"
+                    "textures/block/" + path + ".png"
             );
-
-            Identifier generatedTexture = Identifier.of(
-                    PolymerizedNetherOres.MOD_ID,
+            Identifier generatedTexture = Identifier.fromNamespaceAndPath(
+                    Polymerizednetherores.MOD_ID,
                     "textures/block/" + netherId.getPath() + ".png"
             );
+
+            Item.Properties itemProperties = new Item.Properties()
+                    .useBlockDescriptionPrefix()
+                    .setId(itemKey);
+            Item item = new NetherOreBlockItem(netherBlock, itemProperties, modelId);
+            Registry.register(BuiltInRegistries.ITEM, netherId, item);
 
             ENTRIES.add(new NetherOreEntry(
                     oreBlock,
@@ -90,93 +88,53 @@ public final class NetherOreRegistry {
         }
 
         if (ENTRIES.isEmpty()) {
-            logger.warn("No ores found via c:ores tag. Generated Nether ores list is empty.");
+            logger.warn("No conventional ore blocks were found. No Nether ores were generated.");
         } else {
-            logger.info("Registered {} polymerized Nether ore blocks.", ENTRIES.size());
+            logger.info("Registered {} Polymerized Nether ore blocks.", ENTRIES.size());
         }
 
-        registerResourcePackAssets(logger);
+        PolymerResourcePackUtils.RESOURCE_PACK_CREATION_EVENT.register(
+                builder -> NetherOreResources.populatePack(builder, logger)
+        );
+    }
+
+    private static boolean isOre(Identifier id, String path) {
+        return path.endsWith("_ore") || path.equals("ore") || path.contains("_ore_");
+    }
+
+    private static boolean shouldSkipOrePath(String path) {
+        return path.startsWith("nether_")
+                || path.contains("nether_ore")
+                || path.endsWith("_nether_ore")
+                || path.startsWith("deepslate_")
+                || path.contains("deepslate_ore")
+                || path.endsWith("_deepslate_ore");
     }
 
     public static List<NetherOreEntry> getEntries() {
-        return ENTRIES;
+        return List.copyOf(ENTRIES);
     }
 
     public static Identifier getBaseTexture() {
         return NETHERRACK_TEXTURE;
     }
 
-    private static boolean shouldSkipOrePath(String orePath) {
-        if (orePath.startsWith("nether_") || orePath.contains("nether_ore") || orePath.endsWith("_nether_ore")) {
-            return true;
-        }
-        return orePath.startsWith("deepslate_") || orePath.contains("deepslate_ore") || orePath.endsWith("_deepslate_ore");
-    }
-
-    public static void registerWorldgen(DynamicRegistryManager registryManager, Logger logger) {
-        var configuredRegistry = registryManager.getOrThrow(RegistryKeys.CONFIGURED_FEATURE);
-        var placedRegistry = registryManager.getOrThrow(RegistryKeys.PLACED_FEATURE);
-
+    public static NetherOreEntry getEntryByNetherBlock(Block block) {
         for (NetherOreEntry entry : ENTRIES) {
-            BlockState blockState = entry.netherBlock().getDefaultState();
-
-            OreFeatureConfig config = new OreFeatureConfig(
-                    List.of(OreFeatureConfig.createTarget(
-                            new BlockMatchRuleTest(Blocks.NETHERRACK),
-                            blockState
-                    )),
-                    DEFAULT_VEIN_SIZE
-            );
-
-            Identifier configuredId = Identifier.of(
-                    PolymerizedNetherOres.MOD_ID,
-                    entry.netherId().getPath() + "_ore"
-            );
-            ConfiguredFeature<?, ?> configuredFeature = new ConfiguredFeature<>(Feature.ORE, config);
-            RegistryKey<ConfiguredFeature<?, ?>> configuredKey =
-                    RegistryKey.of(RegistryKeys.CONFIGURED_FEATURE, configuredId);
-            Registry.register(configuredRegistry, configuredKey, configuredFeature);
-            RegistryEntry<ConfiguredFeature<?, ?>> configuredEntry =
-                    configuredRegistry.getEntry(configuredId).orElseThrow();
-
-            Identifier placedId = Identifier.of(
-                    PolymerizedNetherOres.MOD_ID,
-                    entry.netherId().getPath() + "_ore_placed"
-            );
-
-            List<PlacementModifier> modifiers = List.of(
-                    CountPlacementModifier.of(DEFAULT_VEINS_PER_CHUNK),
-                    SquarePlacementModifier.of(),
-                    HeightRangePlacementModifier.uniform(
-                            YOffset.fixed(DEFAULT_MIN_Y),
-                            YOffset.fixed(DEFAULT_MAX_Y)
-                    )
-            );
-
-            PlacedFeature placedFeature = new PlacedFeature(
-                    configuredEntry,
-                    modifiers
-            );
-            RegistryKey<PlacedFeature> placedKey =
-                    RegistryKey.of(RegistryKeys.PLACED_FEATURE, placedId);
-            Registry.register(placedRegistry, placedKey, placedFeature);
-
-            BiomeModifications.addFeature(
-                    BiomeSelectors.foundInTheNether(),
-                    GenerationStep.Feature.UNDERGROUND_ORES,
-                    placedKey
-            );
+            if (entry.netherBlock() == block) {
+                return entry;
+            }
         }
-
-        if (!ENTRIES.isEmpty()) {
-            logger.info("Registered Nether worldgen for {} polymerized ores.", ENTRIES.size());
-        }
+        return null;
     }
 
-    private static void registerResourcePackAssets(Logger logger) {
-        PolymerResourcePackUtils.RESOURCE_PACK_CREATION_EVENT.register(
-                builder -> NetherOreResources.populatePack(builder, logger)
-        );
+    public static NetherOreEntry getEntryByNetherItem(Item item) {
+        for (NetherOreEntry entry : ENTRIES) {
+            if (entry.netherBlock().asItem() == item) {
+                return entry;
+            }
+        }
+        return null;
     }
 
     public record NetherOreEntry(

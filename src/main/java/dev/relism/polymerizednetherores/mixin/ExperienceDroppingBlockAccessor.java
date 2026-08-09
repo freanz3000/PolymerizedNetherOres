@@ -1,12 +1,12 @@
 package dev.relism.polymerizednetherores.mixin;
 
-import net.minecraft.block.ExperienceDroppingBlock;
-import net.minecraft.util.math.intprovider.IntProvider;
+import net.minecraft.util.valueproviders.IntProvider;
+import net.minecraft.world.level.block.DropExperienceBlock;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(ExperienceDroppingBlock.class)
+@Mixin(DropExperienceBlock.class)
 public interface ExperienceDroppingBlockAccessor {
-    @Accessor("experienceDropped")
+    @Accessor("xpRange")
     IntProvider polymerizednetherores$getExperienceDropped();
 }

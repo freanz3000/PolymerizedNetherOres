@@ -1,10 +1,10 @@
 package dev.relism.polymerizednetherores;
 
 import eu.pb4.polymer.resourcepack.api.ResourcePackBuilder;
-import net.minecraft.resource.Resource;
-import net.minecraft.resource.ResourceManager;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 
 import javax.imageio.ImageIO;
@@ -24,16 +24,16 @@ public final class NetherOreResources {
     }
 
     public static void populatePack(ResourcePackBuilder builder, Logger logger) {
-        MinecraftServer server = PolymerizedNetherOres.getServer();
+        MinecraftServer server = Polymerizednetherores.getServer();
         if (server == null) {
-            logger.warn("Server instance not available for resource generation.");
+            logger.warn("Server instance not available while generating the Polymer resource pack.");
             return;
         }
 
         ResourceManager resourceManager = server.getResourceManager();
         BufferedImage baseTexture = readTexture(resourceManager, NetherOreRegistry.getBaseTexture(), logger);
         if (baseTexture == null) {
-            logger.warn("Missing base netherrack texture. Skipping texture generation.");
+            logger.warn("Missing base netherrack texture. Skipping generated ore textures.");
             return;
         }
 
@@ -43,32 +43,33 @@ public final class NetherOreResources {
             byte[] texture = buildOverlayTexture(resourceManager, baseTexture, entry, logger);
 
             if (texture == null) {
-                logger.warn("Skipping texture for {} due to missing source texture.", entry.sourceId());
+                logger.warn("Skipping generated texture for {}.", entry.sourceId());
                 continue;
             }
 
-            builder.addData("assets/" + PolymerizedNetherOres.MOD_ID + "/models/block/" + entry.netherId().getPath() + ".json", modelJson);
-            builder.addData("assets/" + PolymerizedNetherOres.MOD_ID + "/blockstates/" + entry.netherId().getPath() + ".json", blockstateJson);
-            builder.addData("assets/" + PolymerizedNetherOres.MOD_ID + "/textures/block/" + entry.netherId().getPath() + ".png", texture);
+            String path = entry.netherId().getPath();
+            builder.addData("assets/" + Polymerizednetherores.MOD_ID + "/models/block/" + path + ".json", modelJson);
+            builder.addData("assets/" + Polymerizednetherores.MOD_ID + "/blockstates/" + path + ".json", blockstateJson);
+            builder.addData("assets/" + Polymerizednetherores.MOD_ID + "/textures/block/" + path + ".png", texture);
         }
     }
 
     private static byte[] buildModelJson(NetherOreRegistry.NetherOreEntry entry) {
-        String json = "{"
-                + "\"parent\":\"minecraft:block/cube_all\","
-                + "\"textures\":{\"all\":\"" + PolymerizedNetherOres.MOD_ID + ":block/" + entry.netherId().getPath() + "\"}"
-                + "}";
+        String json = "{\"parent\":\"minecraft:block/cube_all\",\"textures\":{\"all\":\""
+                + Polymerizednetherores.MOD_ID + ":block/" + entry.netherId().getPath() + "\"}}";
         return json.getBytes(StandardCharsets.UTF_8);
     }
 
     private static byte[] buildBlockstateJson(NetherOreRegistry.NetherOreEntry entry) {
-        String json = "{"
-                + "\"variants\":{\"\":{\"model\":\"" + PolymerizedNetherOres.MOD_ID + ":block/" + entry.netherId().getPath() + "\"}}"
-                + "}";
+        String json = "{\"variants\":{\"\":{\"model\":\""
+                + Polymerizednetherores.MOD_ID + ":block/" + entry.netherId().getPath() + "\"}}}";
         return json.getBytes(StandardCharsets.UTF_8);
     }
 
-    private static byte[] buildOverlayTexture(ResourceManager resourceManager, BufferedImage baseTexture, NetherOreRegistry.NetherOreEntry entry, Logger logger) {
+    private static byte[] buildOverlayTexture(ResourceManager resourceManager,
+                                              BufferedImage baseTexture,
+                                              NetherOreRegistry.NetherOreEntry entry,
+                                              Logger logger) {
         BufferedImage oreTexture = readTexture(resourceManager, entry.sourceTexture(), logger);
         if (oreTexture == null) {
             return null;
@@ -78,7 +79,11 @@ public final class NetherOreResources {
         int backgroundColor = mostCommonColor(scaledOverlay);
         BufferedImage overlayMask = extractOverlay(scaledOverlay, backgroundColor);
 
-        BufferedImage output = new BufferedImage(baseTexture.getWidth(), baseTexture.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        BufferedImage output = new BufferedImage(
+                baseTexture.getWidth(),
+                baseTexture.getHeight(),
+                BufferedImage.TYPE_INT_ARGB
+        );
         Graphics2D graphics = output.createGraphics();
         graphics.drawImage(baseTexture, 0, 0, null);
         graphics.drawImage(overlayMask, 0, 0, null);
@@ -88,7 +93,7 @@ public final class NetherOreResources {
             ImageIO.write(output, "PNG", outputStream);
             return outputStream.toByteArray();
         } catch (IOException e) {
-            logger.warn("Failed to encode texture for {}.", entry.sourceId(), e);
+            logger.warn("Failed to encode generated texture for {}.", entry.sourceId(), e);
             return null;
         }
     }
@@ -99,7 +104,7 @@ public final class NetherOreResources {
             if (resource == null) {
                 return null;
             }
-            try (InputStream stream = resource.getInputStream()) {
+            try (InputStream stream = resource.open()) {
                 return ImageIO.read(stream);
             }
         } catch (IOException e) {
@@ -121,14 +126,10 @@ public final class NetherOreResources {
 
     private static int mostCommonColor(BufferedImage image) {
         Map<Integer, Integer> counts = new HashMap<>();
-        int width = image.getWidth();
-        int height = image.getHeight();
-
-        for (int x = 0; x < width; x++) {
-            for (int y = 0; y < height; y++) {
+        for (int x = 0; x < image.getWidth(); x++) {
+            for (int y = 0; y < image.getHeight(); y++) {
                 int argb = image.getRGB(x, y);
-                int alpha = (argb >> 24) & 0xFF;
-                if (alpha == 0) {
+                if (((argb >>> 24) & 0xFF) == 0) {
                     continue;
                 }
                 counts.merge(argb & 0x00FFFFFF, 1, Integer::sum);
@@ -136,7 +137,7 @@ public final class NetherOreResources {
         }
 
         int maxCount = -1;
-        int color = 0x000000;
+        int color = 0;
         for (var entry : counts.entrySet()) {
             if (entry.getValue() > maxCount) {
                 maxCount = entry.getValue();
@@ -147,32 +148,31 @@ public final class NetherOreResources {
     }
 
     private static BufferedImage extractOverlay(BufferedImage image, int backgroundRgb) {
-        int width = image.getWidth();
-        int height = image.getHeight();
-        BufferedImage overlay = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage overlay = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
 
-        int bgR = (backgroundRgb >> 16) & 0xFF;
-        int bgG = (backgroundRgb >> 8) & 0xFF;
+        int bgR = (backgroundRgb >>> 16) & 0xFF;
+        int bgG = (backgroundRgb >>> 8) & 0xFF;
         int bgB = backgroundRgb & 0xFF;
 
-        for (int x = 0; x < width; x++) {
-            for (int y = 0; y < height; y++) {
+        for (int x = 0; x < image.getWidth(); x++) {
+            for (int y = 0; y < image.getHeight(); y++) {
                 int argb = image.getRGB(x, y);
-                int alpha = (argb >> 24) & 0xFF;
+                int alpha = (argb >>> 24) & 0xFF;
                 if (alpha == 0) {
                     continue;
                 }
-                int r = (argb >> 16) & 0xFF;
-                int g = (argb >> 8) & 0xFF;
+
+                int r = (argb >>> 16) & 0xFF;
+                int g = (argb >>> 8) & 0xFF;
                 int b = argb & 0xFF;
                 int diff = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
                 if (diff <= BACKGROUND_THRESHOLD) {
                     continue;
                 }
-                overlay.setRGB(x, y, (0xFF << 24) | (r << 16) | (g << 8) | b);
+
+                overlay.setRGB(x, y, (alpha << 24) | (r << 16) | (g << 8) | b);
             }
         }
-
         return overlay;
     }
 }

@@ -1,19 +1,22 @@
 package dev.relism.polymerizednetherores;
 
 import eu.pb4.polymer.core.api.item.PolymerItem;
-import net.minecraft.block.Block;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Identifier;
-import xyz.nucleoid.packettweaker.PacketContext;
+import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import org.jspecify.annotations.Nullable;
 
-public class NetherOreBlockItem extends BlockItem implements PolymerItem {
+public final class NetherOreBlockItem extends BlockItem implements PolymerItem {
     private final Identifier modelId;
 
-    public NetherOreBlockItem(Block block, Settings settings, Identifier modelId) {
-        super(block, settings);
+    public NetherOreBlockItem(Block block, Item.Properties properties, Identifier modelId) {
+        super(block, properties);
         this.modelId = modelId;
     }
 
@@ -23,7 +26,7 @@ public class NetherOreBlockItem extends BlockItem implements PolymerItem {
     }
 
     @Override
-    public Identifier getPolymerItemModel(ItemStack itemStack, PacketContext context) {
+    public @Nullable Identifier getPolymerItemModel(ItemStack itemStack, PacketContext context, net.minecraft.core.HolderLookup.Provider lookup) {
         return this.modelId;
     }
 }

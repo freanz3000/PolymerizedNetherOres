@@ -1,5 +1,5 @@
 plugins {
-    id 'fabric-loom' version '1.15-SNAPSHOT'
+    id 'net.fabricmc.fabric-loom' version '1.17-SNAPSHOT'
     id 'maven-publish'
 }
 
@@ -33,15 +33,21 @@ repositories {
     // Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
     // See https://docs.gradle.org/current/userguide/declaring_repositories.html
     // for more information about repositories.
+    maven { url 'https://maven.nucleoid.xyz' } // You should have it
 }
 
 dependencies {
     // To change the versions see the gradle.properties file
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    implementation ('eu.pb4:polymer-core:0.17.3+26.2')
+    implementation ('eu.pb4:polymer-blocks:0.17.3+26.2')
+    implementation ('eu.pb4:polymer-resource-pack:0.17.3+26.2')
+    implementation ('eu.pb4:polymer-sound-patcher:0.17.3+26.2')
+    implementation ('eu.pb4:polymer-resource-pack-extras:0.17.3+26.2')
+    implementation ('eu.pb4:polymer-autohost:0.17.3+26.2')
+    implementation ('eu.pb4:polymer-virtual-entity:0.17.3+26.2')
 }
 
 processResources {
@@ -57,7 +63,7 @@ processResources {
     }
 }
 
-def targetJavaVersion = 21
+def targetJavaVersion = 25
 tasks.withType(JavaCompile).configureEach {
     // ensure that the encoding is set to UTF-8, no matter what the system default is
     // this fixes some edge cases with special characters not displaying correctly
